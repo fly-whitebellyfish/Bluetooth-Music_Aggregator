@@ -20,7 +20,10 @@ public sealed class DeviceVolumePreference
 }
 public static class Storage
 {
-    public static readonly string DirectoryPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BluetoothReceiver");
+    private const string FolderName = "BluetoothReceiver";
+    public const string DisplayDirectory = @"%LOCALAPPDATA%\" + FolderName;
+    public static readonly string DirectoryPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), FolderName);
     private static readonly object LogGate = new();
     public static Preferences Load()
     {

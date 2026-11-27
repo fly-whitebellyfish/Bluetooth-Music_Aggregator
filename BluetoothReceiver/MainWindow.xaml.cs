@@ -363,8 +363,10 @@ public partial class MainWindow : Window
         menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
         menu.IsOpen = true;
     }
-    private void HelpClick(object sender, RoutedEventArgs e) => MessageBox.Show(this,
-        "1. 在 Windows 蓝牙设置中配对手机或平板。\n2. 选择播放设备，需要固定耳机时勾选“锁定 Windows 输出”。\n3. 选择手机并点击连接，也可点击全部连接，让多台设备保持连接并播放。\n\n锁定影响系统默认播放和通信输出；单独指定输出的应用不受控制。设备切换可能产生短暂跳音，不能保证零外放。\n\n锁定耳机断开会停止接收；恢复后请手动连接。关闭窗口会留在托盘，右键托盘图标选择退出。\n\n日志和设置：" + Storage.DirectoryPath, "使用帮助", MessageBoxButton.OK, MessageBoxImage.Information);
+    private void HelpClick(object sender, RoutedEventArgs e)
+    {
+        new HelpWindow { Owner = this }.ShowDialog();
+    }
     private void CreateTray()
     {
         var menu = new Forms.ContextMenuStrip();

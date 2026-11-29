@@ -120,7 +120,7 @@ public sealed class Controller : IDisposable
             if (request != item.Generation || disposed) return;
             Refresh();
             if (request != item.Generation) return;
-            item.Connected = true; item.Status = "已连接 · 等待／接收手机媒体音频";
+            item.Connected = true; item.Status = "蓝牙已连接";
         }
         catch (Exception ex)
         {

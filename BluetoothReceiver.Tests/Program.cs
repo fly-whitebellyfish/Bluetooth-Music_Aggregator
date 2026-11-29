@@ -83,6 +83,40 @@ await Test("窗口未就绪时的启动信号不会丢失",async()=>{
  second.ActivateExisting();var received=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
  first.Listen(()=>received.TrySetResult());await received.Task.WaitAsync(TimeSpan.FromSeconds(3));
 });
+SourceVolume playing = new(1, false, .04f, true, "输出", "会话一");
+var quiet = playing with { Peak = 0 };
+await Test("手机保留连接但转走声音，短暂停顿后恢复或转为无声", () => {
+ var activity = new SourceActivity();
+ Check(activity.Observe(playing, 1000).Contains("正在接收"), "漏报播放");
+ Check(activity.Observe(quiet, 2000).Contains("正在接收"), "短暂静音闪烁");
+ Check(activity.Observe(quiet, 5000).Contains("媒体输出"), "持续静音缺少切回提示");
+ Check(activity.Observe(playing, 6000).Contains("正在接收"), "切回后未恢复");
+ return Task.CompletedTask;
+});
+await Test("会话消失、替换或读取失败清除原电平", () => {
+ var activity = new SourceActivity();
+ activity.Observe(playing, 0);
+ Check(activity.Observe(null, 100).Contains("未识别"), "会话消失仍报正在接收");
+ activity.Observe(playing, 200);
+ Check(activity.Observe(quiet with { SessionKey = "新会话" }, 300).Contains("暂未"), "新会话继承旧电平");
+ activity.Observe(playing, 400);
+ Check(activity.ReadFailed().Contains("无法读取") && activity.Observe(quiet, 500).Contains("暂未"), "读取失败后残留电平");
+ activity.Reset();
+ Check(activity.Status.Contains("等待"), "重新连接未重置");
+ return Task.CompletedTask;
+});
+await Test("每台设备独立判断，静音与非活动会话不误报播放", () => {
+ var phone = new SourceActivity();
+ var tablet = new SourceActivity();
+ phone.Observe(playing, 0);
+ Check(tablet.Observe(quiet, 0).Contains("暂未") && phone.Status.Contains("正在接收"), "两台设备状态串用");
+ Check(phone.Observe(playing with { Active = false }, 100).Contains("暂未"), "非活动会话保留电平");
+ Check(phone.Observe(playing with { Muted = true }, 200).Contains("静音"), "静音误判");
+ Check(phone.Observe(playing with { Volume = 0 }, 300).Contains("静音"), "零音量误判");
+ Check(!DeviceVolume.Matches("A2DP SNK", "手机", ["手机"]), "误取其他音频源");
+ Check(!DeviceVolume.Matches("Phone A2DP SNK", "phone", ["phone", "Phone"]), "忽略大小写的重名被错误识别");
+ return Task.CompletedTask;
+});
 Console.WriteLine($"{passed} tests passed.");
 sealed class Fixture:IDisposable
 {

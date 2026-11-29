@@ -18,6 +18,7 @@ public sealed class PhoneDevice(string id, string name) : INotifyPropertyChanged
 {
     public string Id { get; } = id;
     public string Name { get; } = name;
+    internal SourceActivity Activity { get; } = new();
     private string status = "未连接";
     private double volume=100;
     private bool available,muted;
@@ -180,7 +181,16 @@ public partial class MainWindow : Window
         {
             ConnectionStatus.Text = controller.Status;
             SourceCount.Text = $"{phones.Count} 台";
-            foreach (var phone in phones) phone.Status = controller.Device(phone.Id).Status;
+            foreach (var phone in phones)
+            {
+                var connection = controller.Device(phone.Id);
+                if (!connection.Connected)
+                {
+                    phone.Activity.Reset();
+                    appliedVolumeSessions.Remove(phone.Id);
+                }
+                phone.Status = connection.Connected ? phone.Activity.Status : connection.Status;
+            }
             StatusDot.Fill = new SolidColorBrush(controller.Connected ? System.Windows.Media.Color.FromRgb(43,173,132) : controller.Busy ? System.Windows.Media.Color.FromRgb(230,170,60) : System.Windows.Media.Color.FromRgb(135,147,181));
             var previousItems = OutputList.ItemsSource as System.Collections.Generic.IReadOnlyList<OutputDevice>;
             if (previousItems == null || !previousItems.SequenceEqual(controller.Outputs)) OutputList.ItemsSource = controller.Outputs;
@@ -258,17 +268,31 @@ public partial class MainWindow : Window
                 {
                     var state=sourceVolumes.Access(phone.Name,names);
                     phone.VolumeAvailable=state!=null;
-                    if(state==null){phone.Peak=0;phone.VolumeHint="等待独立音频会话，请先在此设备播放";continue;}
+                    if (state == null)
+                    {
+                        phone.Status = phone.Activity.Observe(null, Environment.TickCount64);
+                        appliedVolumeSessions.Remove(phone.Id);
+                        phone.Peak = 0;
+                        phone.VolumeHint = "等待可单独识别的音频会话";
+                        continue;
+                    }
                     if(!appliedVolumeSessions.TryGetValue(phone.Id,out var key) || key!=state.SessionKey)
                     {
                         if(preferences.DeviceVolumes.TryGetValue(phone.Id,out var saved))
                             state=sourceVolumes.Access(phone.Name,names,saved.Volume,saved.Muted)??state;
                         appliedVolumeSessions[phone.Id]=state.SessionKey;
                     }
+                    phone.Status = phone.Activity.Observe(state, Environment.TickCount64);
                     phone.Volume=state.Volume*100;phone.Muted=state.Muted;phone.Peak=state.Peak*100;
                     phone.VolumeHint=state.Muted?"此设备已静音":state.Volume>=0.999f?"已达原始音量；仍偏小请调高手机媒体音量或右侧总音量":"只调节这台设备，不改变其他设备音量";
                 }
-                catch(Exception ex){phone.VolumeAvailable=false;phone.VolumeHint="读取音量失败："+ex.Message;}
+                catch (Exception ex)
+                {
+                    phone.Status = phone.Activity.ReadFailed();
+                    phone.Peak = 0;
+                    phone.VolumeAvailable = false;
+                    phone.VolumeHint = "读取音量失败：" + ex.Message;
+                }
             }
         }
         finally{syncingVolumes=false;}

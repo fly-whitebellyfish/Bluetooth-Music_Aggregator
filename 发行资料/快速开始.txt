@@ -1,4 +1,4 @@
-﻿蓝牙音频接收器 1.3.2  ｜  Windows x64 便携版
+﻿蓝牙音频接收器 1.3.3  ｜  Windows x64 便携版
 
 在新电脑上使用
 1. 把整个 ZIP 解压到任意文件夹，双击 BluetoothReceiver.exe。

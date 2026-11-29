@@ -117,6 +117,35 @@ await Test("每台设备独立判断，静音与非活动会话不误报播放",
  Check(!DeviceVolume.Matches("Phone A2DP SNK", "phone", ["phone", "Phone"]), "忽略大小写的重名被错误识别");
  return Task.CompletedTask;
 });
+await Test("恢复音频仅重建当前设备，忽略重复点击和旧回调", async () => {
+ using var f = new Fixture();
+ await f.C.ConnectAllAsync(["phone", "tablet"]);
+ var old = f.Receivers[0];
+ var recovery = f.C.RecoverAsync("phone");
+ Check(old.Disposed && f.C.Device("phone").Busy, "未释放旧会话");
+ await f.C.RecoverAsync("phone");
+ await f.C.ConnectAsync("phone");
+ old.Emit(false);
+ await recovery;
+ Check(f.Receivers.Count == 3 && f.C.ConnectedCount == 2 && !f.Receivers[1].Disposed, "恢复影响其他设备或重复建连");
+});
+await Test("恢复等待期间取消，不会稍后又连上手机", async () => {
+ using var f = new Fixture();
+ await f.C.ConnectAsync("phone");
+ var recovery = f.C.RecoverAsync("phone");
+ f.C.StopDevice("phone");
+ await recovery;
+ Check(!f.C.Connected && !f.C.Busy && f.Receivers.Count == 1, "取消后仍尝试建连");
+});
+await Test("恢复期间锁定目标消失，停止恢复", async () => {
+ using var f = new Fixture();
+ f.C.Configure("a", true);
+ await f.C.ConnectAsync("phone");
+ var recovery = f.C.RecoverAsync("phone");
+ f.Audio.Devices.RemoveAt(0);
+ await recovery;
+ Check(!f.C.Connected && !f.C.Busy && f.Receivers.Count == 1 && !f.C.LockVerified, "目标消失仍恢复接收");
+});
 Console.WriteLine($"{passed} tests passed.");
 sealed class Fixture:IDisposable
 {

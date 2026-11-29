@@ -94,21 +94,37 @@ public sealed class Controller : IDisposable
         }
         Changed?.Invoke();
     }
-    public async Task ConnectAsync(string id)
+    public Task ConnectAsync(string id) => OpenDeviceAsync(id, recover: false);
+    public Task RecoverAsync(string id) => OpenDeviceAsync(id, recover: true);
+
+    private async Task OpenDeviceAsync(string id, bool recover)
     {
         var item = Device(id);
-        if (disposed || item.Busy || item.Connected) return;
+        if (disposed || item.Busy || item.Connected != recover) return;
         Refresh();
         if ((LockEnabled && !LockVerified) || ActualId == null)
         {
             item.Status = notice = "请先恢复可用的播放输出"; Changed?.Invoke(); return;
         }
+        if (recover && !item.Connected) return;
         long request = ++item.Generation;
         using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(25));
-        item.Pending = cancellation; item.Busy = true; item.Status = "正在连接…";
+        item.Pending = cancellation;
+        item.Busy = true;
+        item.Status = recover ? "正在恢复此设备音频…" : "正在连接…";
         IReceiver? current = null;
         try
         {
+            if (recover)
+            {
+                item.Connected = false;
+                Release(item);
+                Changed?.Invoke();
+                // Give the Bluetooth stack time to release the old media transport.
+                await Task.Delay(1250, cancellation.Token);
+                Refresh();
+                if (request != item.Generation || disposed) return;
+            }
             current = createReceiver(); item.Receiver = current;
             current.StateChanged += opened => dispatch(() =>
             {

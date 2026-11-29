@@ -4,7 +4,7 @@ public sealed class SourceActivity
 {
     private const int SignalHoldMilliseconds = 3500;
     private const string Waiting = "蓝牙已连接 · 等待设备播放";
-    private const string RouteHint = "若正在播放，请在手机或平板的「媒体输出」中选回此电脑";
+    private const string RouteHint = "播放中无声？请在「媒体输出」选回电脑，或选中设备后点击「恢复此设备音频」";
     private long? lastSignal;
     private string? sessionKey;
     public string Status { get; private set; } = Waiting;

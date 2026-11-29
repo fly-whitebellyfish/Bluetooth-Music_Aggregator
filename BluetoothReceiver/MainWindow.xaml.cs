@@ -202,7 +202,9 @@ public partial class MainWindow : Window
             TargetOutput.Visibility = controller.LockEnabled && controller.ActualId != controller.TargetId ? Visibility.Visible : Visibility.Collapsed;
             var selected = PhoneList.SelectedItem is PhoneDevice phoneItem ? controller.Device(phoneItem.Id) : null;
             bool outputReady = controller.ActualId != null && (!controller.LockEnabled || controller.LockVerified);
-            ConnectButton.IsEnabled = selected != null && !selected.Busy && !selected.Connected && outputReady;
+            ConnectButton.Content = selected?.Connected == true ? "恢复此设备音频" : "连接选中设备";
+            ConnectButton.ToolTip = selected?.Connected == true ? "断开并重新连接选中的手机或平板" : null;
+            ConnectButton.IsEnabled = selected != null && !selected.Busy && outputReady;
             DisconnectButton.IsEnabled = selected != null && (selected.Busy || selected.Connected);
             DisconnectButton.Content = selected?.Busy == true ? "取消当前" : "断开当前";
             ConnectAllButton.IsEnabled = outputReady && phones.Any(p => !controller.Device(p.Id).Connected && !controller.Device(p.Id).Busy);
@@ -226,7 +228,9 @@ public partial class MainWindow : Window
     }
     private async void ConnectClick(object sender, RoutedEventArgs e)
     {
-        if (PhoneList.SelectedItem is PhoneDevice phone) await controller.ConnectAsync(phone.Id);
+        if (PhoneList.SelectedItem is not PhoneDevice phone) return;
+        if (controller.Device(phone.Id).Connected) await controller.RecoverAsync(phone.Id);
+        else await controller.ConnectAsync(phone.Id);
     }
     private void DisconnectClick(object sender, RoutedEventArgs e) { if(PhoneList.SelectedItem is PhoneDevice phone) controller.StopDevice(phone.Id); }
     private async void ConnectAllClick(object sender, RoutedEventArgs e) => await controller.ConnectAllAsync(phones.Select(p=>p.Id).ToArray());
